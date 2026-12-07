@@ -1,44 +1,112 @@
-@startuml
+@startuml classDiagram
 
-class Jeu {
-  - etapeJeu : int
-  - vitesseJeu : int
-
-  + Jeu () {}
-  + ~Jeu()
-  
+class Application {
+    + run(argc , argv) : int
+    - printUsage(executable) : void
 }
-
-class Grille {
-  - longueur : int
-  - largeur : int
-
-  + Grille() {}
-  + ~Grille()
-  + getLongueur() : int
-  + getLargeur() : int
+ 
+class View {
+        <<abstract>>
+        + render(grid) : void
 }
-
-class Cellule {
-  - positionX : int
-  - positionY : int
-
-  + Cellules() {}
-  + ~Cellules()
-  + getPositionX() : int
-  + getPositionY() : int
+ 
+ 
+class SfmlView {
+    - window_RenderWindow
+ 
+    + render(grid) : void
+    + processEvents(interval) : void
+    + isOpen() : bool
 }
-
-class Etat {
-  - etatCellule : int
-
-  + Etat() {}
-  + ~Etat()
-  + getEtatCellule() : int
+ 
+class ConsoleView {
+    - output_ostream
+ 
+    + render(grid) : void
 }
-
-Jeu <|-- Grille
-Grille <|-- Cellule
-Cellule <|-- Etat 
+ 
+class GridFile {
+    + load(path) : Grid
+    + save(grid , path) : void
+}
+ 
+class Game {
+    - grid_Grid
+    - rule_Rule
+    - iteration_size_t
+    - stable_bool
+ 
+    + Game(initialGrid , rule)
+    + step() : bool
+    + grid() : Grid
+    + iteration() : size_t
+    + isStable() : bool
+}
+ 
+class Rule {
+    <<abstract>>
+    + nextAlive(currentlyAlive , aliveNeighbors) : bool
+}
+ 
+class  Grid {
+    - cells_vector<vector<Cell>>
+ 
+    + Grid(rows , columns)
+    + rows() : size_t
+    + columns() : size_t
+    + at(row , column) : Cell
+    + setAlive(row , column , alive) : void
+    + aliveNeighbors(row , column) : size_t
+    + nextGeneration(rule) : Grid
+    + sameState(other) : bool
+}
+ 
+class ConwayRule {
+    + nextAlive(currentlyAlive , aliveNeighbors) : bool
+}
+ 
+class Cell {
+    - state_shared_ptr
+ 
+    + isAlive() : bool
+    + setAlive(alive) : void
+}
+ 
+class CellState {
+    <<abstract>>
+    + isAlive() : bool
+}
+ 
+class AliveState {
+    + isAlive() : bool
+    + instance() : shared_ptr
+}
+ 
+class DeadState {
+    + isAlive() : bool
+    + instance() : shared_ptr
+}
+ 
+Application ..> GridFile
+Application ..> SfmlView
+Application ..> ConsoleView
+Application ..> Game
+Application ..> ConwayRule
+ 
+View ..> Grid
+View <|-- ConsoleView
+View <|-- SfmlView
+ 
+Game *-- Grid
+Game --> Rule
+ 
+GridFile ..> Grid
+Grid ..> Rule
+Grid *-- Cell
+ 
+Rule <|-- ConwayRule
+Cell --> CellState
+CellState <|-- AliveState
+CellState <|-- DeadState
 
 @enduml

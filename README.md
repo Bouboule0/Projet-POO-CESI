@@ -23,141 +23,260 @@ Nous utiliserons donc les règles suivantes :
 Le jeu fonctionne de génération en génération, à chaque génération on calcul qu'elle cellule disparaisse, prenne vie ou reste en vie.
 
 # Implémentation du jeu en C++
+## Version pédagogique simplifiée
+
+Cette version garde les notions de POO demandées tout en réduisant le nombre
+de composants :
+
+- encapsulation : l'état d'une `Cell` et les données de `Grid` sont privés ;
+- composition : `Game` possède une `Grid`, qui contient les `Cell` ;
+- héritage et polymorphisme : `AliveState` et `DeadState` héritent de `CellState` ;
+- polymorphisme des règles : `ConwayRule` hérite de `Rule` ;
+- affichages séparés du calcul : `ConsoleView` et `SfmlView` héritent de `View`.
+
+Les extensions bonus (obstacles, grille torique, motifs au clavier et parallélisme)
+ne sont pas incluses dans cette version simplifiée.
+
+## Pré-requis
+
+- Ubuntu ou Ubuntu sous WSL
+- clang++ avec C++17
+- SFML 3.0.2 (Graphics, Window et System)
+- pkg-config, si les fichiers pkg-config de SFML sont installés
+
+## Compiler
+
+Dans le dossier `JeuDeLaVieSimple/` :
+
+```bash
+make
+```
+
+## Exécuter
+
+Mode console, 10 générations :
+
+```bash
+./jeu-de-la-vie data/glider.txt console 10
+```
+
+Mode graphique, jusqu'à 500 générations, avec un intervalle initial de 150 ms :
+
+```bash
+./jeu-de-la-vie data/glider.txt gui 500 150
+```
+
+Mode graphique infini : la simulation ne s'arrête que lorsque le joueur ferme
+la fenêtre (Échap), même si la grille devient stable :
+
+```bash
+./jeu-de-la-vie data/glider.txt gui infini 150
+```
+
+Le mode infini n'est disponible qu'en mode gui.
+
+Commandes dans la fenêtre, prises en compte immédiatement :
+
+| Touche | Action |
+| --- | --- |
+| `+` ou `↑` | accélère (intervalle réduit de 20 %) |
+| `-` ou `↓` | ralentit (intervalle augmenté de 25 %) |
+| `Espace` | pause / reprise |
+| `Échap` | arrête la simulation et ferme la fenêtre |
+
+L'intervalle est limité entre 20 ms et 2000 ms. La génération, l'intervalle
+actuel, le mode infini et la pause sont affichés dans le titre de la fenêtre.
+Hors mode infini, la dernière grille reste affichée après la fin de
+l'évolution, jusqu'à la fermeture de la fenêtre.
+
+Les résultats du mode console sont enregistrés dans `glider_out/`, un fichier
+`generation_N.txt` par génération.
+
+## Configurations fournies
+
+Le dossier `data/` contient des grilles prêtes à l'emploi, à passer en premier
+argument (par exemple `./jeu-de-la-vie data/pulsar.txt gui infini 100`).
+
+**Motifs connus**
+
+| Fichier | Taille | Type | Comportement attendu |
+| --- | --- | --- | --- |
+| `glider.txt` | 5×10 | vaisseau | planeur : avance en diagonale d'une case toutes les 4 générations |
+| `blinker.txt` | 5×5 | oscillateur | clignotant, période 2 |
+| `toad.txt` | 6×6 | oscillateur | crapaud, période 2 |
+| `beacon.txt` | 6×6 | oscillateur | balise, période 2 |
+| `pulsar.txt` | 17×17 | oscillateur | pulsar, période 3 |
+| `pentadecathlon.txt` | 11×18 | oscillateur | pentadécathlon, période 15 |
+| `lwss.txt` | 9×40 | vaisseau | petit vaisseau : avance vers la gauche de 2 cases toutes les 4 générations |
+| `glider_gun.txt` | 50×80 | canon | canon à planeurs de Gosper : un nouveau planeur toutes les 30 générations |
+| `diehard.txt` | 40×40 | mathusalem | disparaît entièrement à la génération 130 |
+| `r_pentomino.txt` | 60×80 | mathusalem | 5 cellules qui évoluent très longtemps |
+| `acorn.txt` | 100×150 | mathusalem | 7 cellules qui évoluent très longtemps |
+
+**Configurations aléatoires** (tirées une fois pour toutes, donc reproductibles)
+
+| Fichier | Taille | Cellules vivantes au départ |
+| --- | --- | --- |
+| `aleatoire_petit.txt` | 20×20 | 30 % |
+| `aleatoire_moyen.txt` | 50×50 | 25 % |
+| `aleatoire_dense.txt` | 40×40 | 50 % |
+| `aleatoire_grand.txt` | 100×150 | 20 % |
+
+La grille a des bords : un vaisseau qui atteint un bord se transforme en débris,
+et les mathusalems évoluent moins longtemps que sur une grille infinie.
+
+## Lancer les fonctions de test intégrées
+
+```bash
+./jeu-de-la-vie --test
+```
+
+Les tests vérifient le bloc stable, le clignotant et une grille vide. La
+fonction `testGridAfterIterations` reçoit la grille de départ, la grille
+attendue et le nombre d'itérations.
+
 ## Architecture du projet 🏗️
 
 ```
-JeuDeLaVie/
-├── CMakeLists.txt              # Build (exécutable + tests)
+Projet-POO-CESI/
 ├── README.md
-├── .gitignore                  # build/, *_out/, binaires
+├── jeu-de-la-vie.gif
 │
 ├── docs/
 │   └── uml/
-│       ├── diagramme_classes.png
-│       ├── diagramme_activite.png
-│       └── diagramme_sequence.png
+│       ├── Class_Diagram.puml
+│       ├── Activity_Diagram.puml
+│       └── Sequence_Diagram.puml
 │
-├── include/                    # En-têtes (.hpp)
-│   ├── core/                   # ── Logique métier ──
-│   │   ├── Cell.hpp            # Une cellule : possède un état + position
-│   │   ├── CellState.hpp       # Classe abstraite des états
-│   │   ├── AliveState.hpp      #   └ état vivant
-│   │   ├── DeadState.hpp       #   └ état mort
-│   │   ├── ObstacleState.hpp   #   └ état figé (bonus)
-│   │   ├── Grid.hpp            # Grille 2D de cellules + calcul des voisins
-│   │   └── Game.hpp            # Boucle d'itérations, détection de stabilité
-│   │
-│   ├── rules/                  # ── Règles (hiérarchie indépendante) ──
-│   │   ├── Rule.hpp            # Interface : nextState(état, nbVoisins)
-│   │   └── ConwayRule.hpp      # B3/S23 (règle classique)
-│   │
-│   ├── topology/               # ── Voisinage ──
-│   │   ├── Neighborhood.hpp    # Interface de calcul des voisins
-│   │   ├── BoundedNeighborhood.hpp   # Grille à bords
-│   │   └── ToroidalNeighborhood.hpp  # Grille torique (bonus)
-│   │
-│   ├── io/                     # ── Entrées / sorties fichiers ──
-│   │   ├── GridLoader.hpp      # Lit le fichier d'entrée → Grid
-│   │   └── GridWriter.hpp      # Écrit une itération dans <fichier>_out/
-│   │
-│   ├── view/                   # ── Présentation (découplée) ──
-│   │   ├── IView.hpp           # Interface : render(const Grid&)
-│   │   ├── ConsoleView.hpp     # Mode console (écrit les n itérations)
-│   │   └── SfmlView.hpp        # Mode graphique SFML (vitesse réglable)
-│   │
-│   ├── patterns/               # ── Motifs pré-programmés (bonus) ──
-│   │   └── PatternLibrary.hpp  # Glider, Blinker… placés au clavier
-│   │
-│   └── app/
-│       └── Application.hpp     # Parse les arguments, assemble les objets
-│
-├── src/                        # Implémentations (.cpp), même découpage
-│   ├── core/  rules/  topology/  io/  view/  patterns/  app/
-│   └── main.cpp                # Point d'entrée : Application(argc, argv).run()
-│
-├── tests/
-│   └── GameTests.cpp           # Tests unitaires : grille attendue après n itérations
-│
-└── data/                       # Fichiers d'entrée d'exemple
-    ├── glider.txt
-    ├── blinker.txt
-    └── obstacles.txt
+└── JeuDeLaVieSimple/             # Version simplifiée du jeu
+    ├── Makefile                  # Build avec clang++ (C++17) + SFML
+    ├── README.md                 # Compilation, exécution et tests
+    ├── .gitignore                # binaire, *_out/, *.o
+    │
+    ├── include/life/             # En-têtes (.hpp)
+    │   ├── Cell.hpp              # Cell + CellState, AliveState, DeadState
+    │   ├── Grid.hpp              # Grille 2D de cellules + calcul des voisins
+    │   ├── Game.hpp              # Évolution génération par génération, stabilité
+    │   ├── Rule.hpp              # Interface Rule + ConwayRule (B3/S23)
+    │   ├── GridFile.hpp          # Lecture du fichier d'entrée / écriture des sorties
+    │   ├── View.hpp              # Interface d'affichage : render(const Grid&)
+    │   ├── ConsoleView.hpp       # Mode console
+    │   ├── SfmlView.hpp          # Mode graphique SFML (clavier, titre d'état)
+    │   ├── SimulationControl.hpp # Vitesse et pause réglables en temps réel
+    │   ├── GameTests.hpp         # Tests : grille attendue après n itérations
+    │   └── Application.hpp       # Lecture des arguments, choix du mode
+    │
+    ├── src/                      # Implémentations (.cpp) correspondantes
+    │   └── main.cpp              # Point d'entrée : Application().run(argc, argv)
+    │
+    └── data/                     # Grilles d'entrée (voir « Configurations fournies »)
+        ├── glider.txt, blinker.txt, pulsar.txt, glider_gun.txt…  # motifs connus
+        └── aleatoire_*.txt       # configurations aléatoires
 ```
-## Rôle des différentes couche du projet
-| Couche | Responsabilité | Dépendance |
-| --- | --- | --- |
-| ``core`` | Modèle du jeu : cellules, états, grille, boucle d'évolution | ``rules``, ``topology``
-| ``rules`` | Calcul du prochain état d'une cellule | ❌
-| ``topology`` | Quelles cellules sont voisines (bords de la map) | ❌
-| ``io`` | Lecture du fichier d'entrée et écriture des sorties | ❌
-| ``view`` | Affichage console ou en SFML | ``code`` (lecture seule)
-| ``app`` | Lecture des arguments, choix du mode, assemblage | toutes
 
-## Diagramme de classe correspondant 
+## Rôle des différents composants
+| Composant | Responsabilité | Dépendance |
+| --- | --- | --- |
+| `Cell` / `CellState` | État d'une cellule (vivante ou morte) | ❌ |
+| `Rule` / `ConwayRule` | Calcul du prochain état d'une cellule | ❌ |
+| `Grid` | Grille de cellules, voisins (grille à bords), génération suivante | `Cell`, `Rule` |
+| `Game` | Avance d'une génération, compte les itérations, détecte la stabilité | `Grid`, `Rule` |
+| `GridFile` | Lecture du fichier d'entrée et écriture des sorties | `Grid` |
+| `View` / `ConsoleView` / `SfmlView` | Affichage console ou SFML | `Grid` (lecture seule) |
+| `SimulationControl` | Intervalle entre deux générations et pause, modifiés au clavier | ❌ |
+| `GameTests` | Vérifie la grille obtenue après *n* itérations | `Game`, `ConwayRule` |
+| `Application` | Lecture des arguments, choix du mode (dont le mode infini), boucle graphique | tous |
+
+## Diagramme de classe correspondant
 ```mermaid
 classDiagram
+    class Application {
+        +run(argc, argv) int
+        -printUsage(executable)$
+        -runGraphical(game, maxIterations, interval)$
+    }
     class Game {
-        -Grid grid
-        -unique_ptr~Rule~ rule
-        -int iteration
+        -Grid grid_
+        -const Rule& rule_
+        -size_t iteration_
+        -bool stable_
         +step() bool
-        +run(maxIter)
+        +grid() const Grid&
+        +iteration() size_t
         +isStable() bool
     }
     class Grid {
-        -int rows, cols
-        -vector~Cell~ cells
-        -unique_ptr~Neighborhood~ neighborhood
-        +at(r, c) Cell&
-        +aliveNeighbors(r, c) int
+        -vector~vector~Cell~~ cells_
+        +rows() size_t
+        +columns() size_t
+        +at(row, column) const Cell&
+        +setAlive(row, column, alive)
+        +aliveNeighbors(row, column) size_t
+        +nextGeneration(const Rule&) Grid
+        +sameState(const Grid&) bool
     }
     class Cell {
-        -shared_ptr~CellState~ state
+        -shared_ptr~const CellState~ state_
         +isAlive() bool
-        +setState(state)
+        +setAlive(alive)
     }
     class CellState {
         <<abstract>>
         +isAlive()* bool
-        +isMutable()* bool
     }
-    class AliveState
-    class DeadState
-    class ObstacleState
+    class AliveState {
+        +instance()$ shared_ptr~const CellState~
+    }
+    class DeadState {
+        +instance()$ shared_ptr~const CellState~
+    }
 
     class Rule {
         <<interface>>
-        +nextState(const CellState&, int)* shared_ptr~CellState~
+        +nextAlive(currentlyAlive, aliveNeighbors)* bool
     }
     class ConwayRule
 
-    class Neighborhood {
-        <<interface>>
-        +neighbors(r, c, rows, cols)* vector~pair~
+    class GridFile {
+        +load(path)$ Grid
+        +save(const Grid&, path)$
     }
-    class BoundedNeighborhood
-    class ToroidalNeighborhood
 
-    class IView {
+    class View {
         <<interface>>
         +render(const Grid&)*
     }
     class ConsoleView
-    class SfmlView
+    class SfmlView {
+        +processEvents(SimulationControl&)
+        +showStatus(generation, control, infinite, finished)
+        +isOpen() bool
+    }
+    class SimulationControl {
+        -milliseconds interval_
+        -bool paused_
+        +interval() milliseconds
+        +isPaused() bool
+        +faster()
+        +slower()
+        +togglePause()
+    }
 
     Game *-- Grid
-    Game o-- Rule
+    Game --> Rule
     Grid *-- Cell
-    Grid o-- Neighborhood
+    Grid ..> Rule : utilise
     Cell --> CellState
     CellState <|-- AliveState
     CellState <|-- DeadState
-    CellState <|-- ObstacleState
     Rule <|.. ConwayRule
-    Neighborhood <|.. BoundedNeighborhood
-    Neighborhood <|.. ToroidalNeighborhood
-    IView <|.. ConsoleView
-    IView <|.. SfmlView
-    IView ..> Grid : lit
+    View <|.. ConsoleView
+    View <|.. SfmlView
+    View ..> Grid : lit
+    GridFile ..> Grid : crée / écrit
+    Application ..> Game
+    Application ..> GridFile
+    Application ..> View
+    Application ..> SimulationControl
+    SfmlView ..> SimulationControl : modifie
 ```
-

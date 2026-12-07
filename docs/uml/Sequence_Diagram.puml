@@ -1,0 +1,39 @@
+@startuml Sequence_Diagram
+title Jeu de la vie - diagramme de séquence
+
+actor Utilisateur
+participant Application
+participant GridFile
+participant Game
+participant Grid
+participant "Vue\n(console ou SFML)" as Vue
+
+Utilisateur -> Application : lance le programme (fichier, mode)
+Application -> GridFile : charge la grille
+GridFile --> Application : grille initiale
+Application -> Game : crée le jeu (grille, règle)
+Application -> Vue : affiche la grille initiale
+
+alt mode console
+  loop jusqu'au maximum ou à une grille stable
+    Application -> Game : step()
+    Game -> Grid : calcule la génération suivante
+    Grid --> Game : nouvelle grille
+    Application -> Vue : affiche la grille
+    Application -> GridFile : enregistre la génération
+  end
+
+else mode gui
+  loop tant que la fenêtre est ouverte
+    Utilisateur -> Vue : clavier (vitesse, pause, Échap)
+    opt pas en pause et intervalle écoulé
+      Application -> Game : step()
+      Game -> Grid : calcule la génération suivante
+      Grid --> Game : nouvelle grille
+      Application -> Vue : affiche la grille
+    end
+  end
+  note right of Application : en mode infini, seul l'utilisateur arrête la simulation
+end
+
+@enduml

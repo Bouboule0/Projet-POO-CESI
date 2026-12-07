@@ -6,51 +6,34 @@ participant Application
 participant GridFile
 participant Game
 participant Grid
-participant "Vue\n(ConsoleView ou SfmlView)" as Vue
-participant SimulationControl
+participant "Vue\n(console ou SFML)" as Vue
 
-Utilisateur -> Application : lance le programme\n(fichier, mode, itérations ou "infini", intervalle)
-Application -> GridFile : load(fichier)
+Utilisateur -> Application : lance le programme (fichier, mode)
+Application -> GridFile : charge la grille
 GridFile --> Application : grille initiale
-Application -> Game : crée le jeu (grille, ConwayRule)
-Application -> Vue : render(grille initiale)
+Application -> Game : crée le jeu (grille, règle)
+Application -> Vue : affiche la grille initiale
 
 alt mode console
-  loop jusqu'au nombre maximal d'itérations ou à une grille stable
+  loop jusqu'au maximum ou à une grille stable
     Application -> Game : step()
-    Game -> Grid : nextGeneration(règle)
+    Game -> Grid : calcule la génération suivante
     Grid --> Game : nouvelle grille
-    Game -> Grid : sameState(nouvelle grille)
-    Grid --> Game : grille inchangée ?
-    Game --> Application : la grille a changé ?
-    Application -> Vue : render(nouvelle grille)
-    Application -> GridFile : save(grille, generation_N.txt)
+    Application -> Vue : affiche la grille
+    Application -> GridFile : enregistre la génération
   end
 
 else mode gui
-  Application -> SimulationControl : crée (intervalle)
   loop tant que la fenêtre est ouverte
-    Utilisateur -> Vue : touches (+/-, ↑/↓, Espace, Échap)
-    Application -> Vue : processEvents(control)
-    Vue -> SimulationControl : faster() / slower() / togglePause()
-
-    opt pas en pause, simulation non terminée et intervalle écoulé
+    Utilisateur -> Vue : clavier (vitesse, pause, Échap)
+    opt pas en pause et intervalle écoulé
       Application -> Game : step()
-      Game -> Grid : nextGeneration(règle)
+      Game -> Grid : calcule la génération suivante
       Grid --> Game : nouvelle grille
-      Game --> Application : la grille a changé ?
-      Application -> Vue : render(nouvelle grille)
-      note right of Application
-        Hors mode infini, la simulation est
-        terminée au nombre maximal d'itérations
-        ou quand la grille est stable.
-        En mode infini, elle continue.
-      end note
+      Application -> Vue : affiche la grille
     end
-
-    Application -> Vue : showStatus(génération, intervalle, pause…)
   end
-  note over Utilisateur, Vue : la boucle s'arrête quand l'utilisateur appuie sur Échap ou ferme la fenêtre
+  note right of Application : en mode infini, seul l'utilisateur arrête la simulation
 end
 
 @enduml

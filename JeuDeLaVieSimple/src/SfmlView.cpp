@@ -9,7 +9,9 @@ namespace life {
 SfmlView::SfmlView(unsigned int width,
                    unsigned int height,
                    const std::string& title)
-    : window_(sf::VideoMode({width, height}), title) {
+    : window_(sf::VideoMode({width, height}),
+              sf::String::fromUtf8(title.begin(), title.end())),
+      baseTitle_(title) {
     window_.setKeyRepeatEnabled(false);
 }
 
@@ -49,7 +51,7 @@ void SfmlView::render(const Grid& grid) {
     window_.display();
 }
 
-void SfmlView::processEvents(std::chrono::milliseconds& interval) {
+void SfmlView::processEvents(SimulationControl& control) {
     while (const auto event = window_.pollEvent()) {
         if (event->is<sf::Event::Closed>()) {
             window_.close();
@@ -61,17 +63,49 @@ void SfmlView::processEvents(std::chrono::milliseconds& interval) {
             continue;
         }
 
-        if (key->code == sf::Keyboard::Key::Escape) {
+        switch (key->code) {
+        case sf::Keyboard::Key::Escape:
             window_.close();
-        } else if (key->code == sf::Keyboard::Key::Equal ||
-                   key->code == sf::Keyboard::Key::Add) {
-            interval = std::max(std::chrono::milliseconds(20),
-                                interval - std::chrono::milliseconds(20));
-        } else if (key->code == sf::Keyboard::Key::Hyphen ||
-                   key->code == sf::Keyboard::Key::Subtract) {
-            interval = std::min(std::chrono::milliseconds(2000),
-                                interval + std::chrono::milliseconds(20));
+            break;
+        case sf::Keyboard::Key::Equal:
+        case sf::Keyboard::Key::Add:
+        case sf::Keyboard::Key::Up:
+            control.faster();
+            break;
+        case sf::Keyboard::Key::Hyphen:
+        case sf::Keyboard::Key::Subtract:
+        case sf::Keyboard::Key::Down:
+            control.slower();
+            break;
+        case sf::Keyboard::Key::Space:
+            control.togglePause();
+            break;
+        default:
+            break;
         }
+    }
+}
+
+void SfmlView::showStatus(std::size_t generation,
+                          const SimulationControl& control,
+                          bool infinite,
+                          bool finished) {
+    std::string title = baseTitle_ + " - génération " +
+                        std::to_string(generation) + " - " +
+                        std::to_string(control.interval().count()) + " ms";
+    if (infinite) {
+        title += " - mode infini";
+    }
+    if (finished) {
+        title += " - terminé (Échap pour quitter)";
+    } else if (control.isPaused()) {
+        title += " - PAUSE";
+    }
+
+    // Changing the title on every frame is useless; only do it when needed.
+    if (title != currentTitle_) {
+        currentTitle_ = title;
+        window_.setTitle(sf::String::fromUtf8(title.begin(), title.end()));
     }
 }
 

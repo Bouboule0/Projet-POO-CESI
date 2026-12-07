@@ -1,0 +1,43 @@
+@startuml Activity_Diagram
+title Jeu de la vie - diagramme d'activité
+
+start
+
+:Lire les arguments et charger la grille;
+
+if (Arguments et fichier valides ?) then (non)
+  :Afficher une erreur;
+  stop
+else (oui)
+endif
+
+:Créer le jeu (grille + règle de Conway);
+
+if (Mode ?) then (console)
+  while (Nombre maximal atteint ou grille stable ?) is (non)
+    :Calculer la génération suivante;
+    :Afficher et enregistrer la grille;
+  endwhile (oui)
+
+else (gui)
+  :Ouvrir la fenêtre;
+  while (Fenêtre ouverte ?) is (oui)
+    :Traiter le clavier
+    (vitesse, pause, Échap);
+    if (En pause ou terminé ?) then (non)
+      if (Intervalle écoulé ?) then (oui)
+        :Calculer et afficher la génération suivante;
+      else (non)
+      endif
+    else (oui)
+    endif
+  endwhile (non)
+  note right
+    En mode infini, la simulation ne se termine
+    que lorsque le joueur ferme la fenêtre.
+  end note
+endif
+
+stop
+
+@enduml

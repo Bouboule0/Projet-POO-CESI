@@ -66,12 +66,64 @@ Mode graphique, jusqu'à 500 générations, avec un intervalle initial de 150 ms
 ./jeu-de-la-vie data/glider.txt gui 500 150
 ```
 
-Dans la fenêtre, + accélère, - ralentit et Échap ferme la fenêtre.
-L'intervalle est limité entre 20 ms et 2000 ms. Après la fin de l'évolution,
-la dernière grille reste affichée jusqu'à la fermeture de la fenêtre.
+Mode graphique infini : la simulation ne s'arrête que lorsque le joueur ferme
+la fenêtre (Échap), même si la grille devient stable :
+
+```bash
+./jeu-de-la-vie data/glider.txt gui infini 150
+```
+
+Le mode infini n'est disponible qu'en mode gui.
+
+Commandes dans la fenêtre, prises en compte immédiatement :
+
+| Touche | Action |
+| --- | --- |
+| `+` ou `↑` | accélère (intervalle réduit de 20 %) |
+| `-` ou `↓` | ralentit (intervalle augmenté de 25 %) |
+| `Espace` | pause / reprise |
+| `Échap` | arrête la simulation et ferme la fenêtre |
+
+L'intervalle est limité entre 20 ms et 2000 ms. La génération, l'intervalle
+actuel, le mode infini et la pause sont affichés dans le titre de la fenêtre.
+Hors mode infini, la dernière grille reste affichée après la fin de
+l'évolution, jusqu'à la fermeture de la fenêtre.
 
 Les résultats du mode console sont enregistrés dans `glider_out/`, un fichier
 `generation_N.txt` par génération.
+
+## Configurations fournies
+
+Le dossier `data/` contient des grilles prêtes à l'emploi, à passer en premier
+argument (par exemple `./jeu-de-la-vie data/pulsar.txt gui infini 100`).
+
+**Motifs connus**
+
+| Fichier | Taille | Type | Comportement attendu |
+| --- | --- | --- | --- |
+| `glider.txt` | 5×10 | vaisseau | planeur : avance en diagonale d'une case toutes les 4 générations |
+| `blinker.txt` | 5×5 | oscillateur | clignotant, période 2 |
+| `toad.txt` | 6×6 | oscillateur | crapaud, période 2 |
+| `beacon.txt` | 6×6 | oscillateur | balise, période 2 |
+| `pulsar.txt` | 17×17 | oscillateur | pulsar, période 3 |
+| `pentadecathlon.txt` | 11×18 | oscillateur | pentadécathlon, période 15 |
+| `lwss.txt` | 9×40 | vaisseau | petit vaisseau : avance vers la gauche de 2 cases toutes les 4 générations |
+| `glider_gun.txt` | 50×80 | canon | canon à planeurs de Gosper : un nouveau planeur toutes les 30 générations |
+| `diehard.txt` | 40×40 | mathusalem | disparaît entièrement à la génération 130 |
+| `r_pentomino.txt` | 60×80 | mathusalem | 5 cellules qui évoluent très longtemps |
+| `acorn.txt` | 100×150 | mathusalem | 7 cellules qui évoluent très longtemps |
+
+**Configurations aléatoires** (tirées une fois pour toutes, donc reproductibles)
+
+| Fichier | Taille | Cellules vivantes au départ |
+| --- | --- | --- |
+| `aleatoire_petit.txt` | 20×20 | 30 % |
+| `aleatoire_moyen.txt` | 50×50 | 25 % |
+| `aleatoire_dense.txt` | 40×40 | 50 % |
+| `aleatoire_grand.txt` | 100×150 | 20 % |
+
+La grille a des bords : un vaisseau qui atteint un bord se transforme en débris,
+et les mathusalems évoluent moins longtemps que sur une grille infinie.
 
 ## Lancer les fonctions de test intégrées
 
@@ -109,15 +161,17 @@ Projet-POO-CESI/
     │   ├── GridFile.hpp          # Lecture du fichier d'entrée / écriture des sorties
     │   ├── View.hpp              # Interface d'affichage : render(const Grid&)
     │   ├── ConsoleView.hpp       # Mode console
-    │   ├── SfmlView.hpp          # Mode graphique SFML (vitesse réglable)
+    │   ├── SfmlView.hpp          # Mode graphique SFML (clavier, titre d'état)
+    │   ├── SimulationControl.hpp # Vitesse et pause réglables en temps réel
     │   ├── GameTests.hpp         # Tests : grille attendue après n itérations
     │   └── Application.hpp       # Lecture des arguments, choix du mode
     │
     ├── src/                      # Implémentations (.cpp) correspondantes
     │   └── main.cpp              # Point d'entrée : Application().run(argc, argv)
     │
-    └── data/                     # Fichiers d'entrée d'exemple
-        └── glider.txt
+    └── data/                     # Grilles d'entrée (voir « Configurations fournies »)
+        ├── glider.txt, blinker.txt, pulsar.txt, glider_gun.txt…  # motifs connus
+        └── aleatoire_*.txt       # configurations aléatoires
 ```
 
 ## Rôle des différents composants
@@ -129,8 +183,9 @@ Projet-POO-CESI/
 | `Game` | Avance d'une génération, compte les itérations, détecte la stabilité | `Grid`, `Rule` |
 | `GridFile` | Lecture du fichier d'entrée et écriture des sorties | `Grid` |
 | `View` / `ConsoleView` / `SfmlView` | Affichage console ou SFML | `Grid` (lecture seule) |
+| `SimulationControl` | Intervalle entre deux générations et pause, modifiés au clavier | ❌ |
 | `GameTests` | Vérifie la grille obtenue après *n* itérations | `Game`, `ConwayRule` |
-| `Application` | Lecture des arguments, choix du mode, assemblage | tous |
+| `Application` | Lecture des arguments, choix du mode (dont le mode infini), boucle graphique | tous |
 
 ## Diagramme de classe correspondant
 ```mermaid
@@ -138,6 +193,7 @@ classDiagram
     class Application {
         +run(argc, argv) int
         -printUsage(executable)$
+        -runGraphical(game, maxIterations, interval)$
     }
     class Game {
         -Grid grid_
@@ -192,8 +248,18 @@ classDiagram
     }
     class ConsoleView
     class SfmlView {
-        +processEvents(interval)
+        +processEvents(SimulationControl&)
+        +showStatus(generation, control, infinite, finished)
         +isOpen() bool
+    }
+    class SimulationControl {
+        -milliseconds interval_
+        -bool paused_
+        +interval() milliseconds
+        +isPaused() bool
+        +faster()
+        +slower()
+        +togglePause()
     }
 
     Game *-- Grid
@@ -211,4 +277,6 @@ classDiagram
     Application ..> Game
     Application ..> GridFile
     Application ..> View
+    Application ..> SimulationControl
+    SfmlView ..> SimulationControl : modifie
 ```

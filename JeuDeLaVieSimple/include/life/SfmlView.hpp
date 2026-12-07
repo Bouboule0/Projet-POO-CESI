@@ -1,10 +1,11 @@
 #pragma once
 
+#include "life/SimulationControl.hpp"
 #include "life/View.hpp"
 
 #include <SFML/Graphics.hpp>
 
-#include <chrono>
+#include <cstddef>
 #include <string>
 
 namespace life {
@@ -16,11 +17,23 @@ public:
              const std::string& title = "Jeu de la vie");
 
     void render(const Grid& grid) override;
-    void processEvents(std::chrono::milliseconds& interval);
+
+    // Keyboard: + / Up = faster, - / Down = slower, Space = pause,
+    // Escape or closing the window = stop.
+    void processEvents(SimulationControl& control);
+
+    // Shows the generation, the speed and the mode in the window title.
+    void showStatus(std::size_t generation,
+                    const SimulationControl& control,
+                    bool infinite,
+                    bool finished);
+
     [[nodiscard]] bool isOpen() const;
 
 private:
     sf::RenderWindow window_;
+    std::string baseTitle_;
+    std::string currentTitle_;
 };
 
 } // namespace life

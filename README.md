@@ -125,15 +125,65 @@ argument (par exemple `./jeu-de-la-vie data/pulsar.txt gui infini 100`).
 La grille a des bords : un vaisseau qui atteint un bord se transforme en débris,
 et les mathusalems évoluent moins longtemps que sur une grille infinie.
 
-## Lancer les fonctions de test intégrées
+## Tests unitaires 🧪
+
+Les tests vérifient que la grille calculée après *t* itérations est bien celle
+attendue. Ils sont intégrés à l'exécutable : pas besoin de bibliothèque de test.
+
+### Lancer les tests
+
+Dans le dossier `JeuDeLaVieSimple/`, après `make` :
 
 ```bash
 ./jeu-de-la-vie --test
 ```
 
-Les tests vérifient le bloc stable, le clignotant et une grille vide. La
-fonction `testGridAfterIterations` reçoit la grille de départ, la grille
-attendue et le nombre d'itérations.
+Résultat attendu :
+
+```
+[OK] Le bloc reste stable
+[OK] Le clignotant tourne apres une generation
+[OK] Le clignotant revient apres deux generations
+[OK] La grille vide reste vide
+```
+
+Le programme renvoie le code `0` si tous les tests passent et `1` si au moins un
+échoue (`[ECHEC]`) : il peut donc être utilisé dans un script ou une CI.
+
+### Cas testés
+
+| Test | Grille de départ | Itérations | Grille attendue | Ce qui est vérifié |
+| --- | --- | --- | --- | --- |
+| Bloc | carré 2×2 | 8 | identique | une structure stable ne change pas |
+| Clignotant | ligne horizontale de 3 | 1 | ligne verticale de 3 | naissance et mort des cellules |
+| Clignotant | ligne horizontale de 3 | 2 | identique | oscillateur de période 2 |
+| Grille vide | 3×3 vide | 4 | vide | aucune cellule n'apparaît sans voisines |
+
+### Fonctionnement
+
+Chaque test appelle :
+
+```cpp
+bool testGridAfterIterations(const Grid& initial,
+                             const Grid& expected,
+                             std::size_t iterations);
+```
+
+Elle crée un `Game` avec la grille de départ et la règle de Conway, appelle
+`step()` *iterations* fois, puis compare le résultat à la grille attendue avec
+`Grid::sameState`.
+
+### Ajouter un test
+
+Dans `runGameTests` (`src/GameTests.cpp`), décrire les grilles ligne par ligne
+(`1` = vivante, `0` = morte), puis appeler `check` :
+
+```cpp
+const Grid depart = makeGrid({"000", "111", "000"});
+const Grid attendu = makeGrid({"010", "010", "010"});
+check("Mon nouveau test",
+      testGridAfterIterations(depart, attendu, 1));
+```
 
 ## Architecture du projet 🏗️
 
@@ -280,3 +330,75 @@ classDiagram
     Application ..> SimulationControl
     SfmlView ..> SimulationControl : modifie
 ```
+
+## Diagramme de séquence
+
+Qui appelle qui, et dans quel ordre, pendant une exécution
+(source PlantUML : [docs/uml/Sequence_Diagram.puml](docs/uml/Sequence_Diagram.puml)).
+
+```mermaid
+sequenceDiagram
+    actor Utilisateur
+    participant Application
+    participant GridFile
+    participant Game
+    participant Grid
+    participant Vue as Vue (console ou SFML)
+
+    Utilisateur->>Application: lance le programme (fichier, mode)
+    Application->>GridFile: charge la grille
+    GridFile-->>Application: grille initiale
+    Application->>Game: crée le jeu (grille, règle)
+    Application->>Vue: affiche la grille initiale
+
+    alt mode console
+        loop jusqu'au maximum ou à une grille stable
+            Application->>Game: step()
+            Game->>Grid: calcule la génération suivante
+            Grid-->>Game: nouvelle grille
+            Application->>Vue: affiche la grille
+            Application->>GridFile: enregistre la génération
+        end
+    else mode gui
+        loop tant que la fenêtre est ouverte
+            Utilisateur->>Vue: clavier (vitesse, pause, Échap)
+            opt pas en pause et intervalle écoulé
+                Application->>Game: step()
+                Game->>Grid: calcule la génération suivante
+                Grid-->>Game: nouvelle grille
+                Application->>Vue: affiche la grille
+            end
+        end
+        Note right of Application: en mode infini, seul l'utilisateur arrête la simulation
+    end
+```
+
+## Diagramme d'activité
+
+Déroulement du programme, du lancement à la fin
+(source PlantUML : [docs/uml/Activity_Diagram.puml](docs/uml/Activity_Diagram.puml)).
+
+```mermaid
+flowchart TD
+    debut([Début]) --> lire["Lire les arguments et charger la grille"]
+    lire --> valide{"Arguments et fichier valides ?"}
+    valide -- non --> erreur["Afficher une erreur"] --> fin([Fin])
+    valide -- oui --> creer["Créer le jeu (grille + règle de Conway)"]
+    creer --> mode{"Mode ?"}
+
+    mode -- console --> limite{"Nombre maximal atteint ou grille stable ?"}
+    limite -- non --> calculC["Calculer la génération suivante"]
+    calculC --> enregistrer["Afficher et enregistrer la grille"] --> limite
+    limite -- oui --> fin
+
+    mode -- gui --> ouvrir["Ouvrir la fenêtre"] --> ouverte{"Fenêtre ouverte ?"}
+    ouverte -- non --> fin
+    ouverte -- oui --> clavier["Traiter le clavier (vitesse, pause, Échap)"]
+    clavier --> pause{"En pause ou terminé ?"}
+    pause -- oui --> ouverte
+    pause -- non --> intervalle{"Intervalle écoulé ?"}
+    intervalle -- non --> ouverte
+    intervalle -- oui --> calculG["Calculer et afficher la génération suivante"] --> ouverte
+```
+
+En mode infini, la simulation ne se termine que lorsque le joueur ferme la fenêtre.

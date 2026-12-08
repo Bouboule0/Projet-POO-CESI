@@ -92,10 +92,11 @@ argument (par exemple `./jeu-de-la-vie data/pulsar.txt gui infini 100`).
 La grille a des bords : un vaisseau qui atteint un bord se transforme en débris,
 et les mathusalems évoluent moins longtemps que sur une grille infinie.
 
-## Lancer les fonctions de test intégrées
+## Tests unitaires
 
     ./jeu-de-la-vie --test
 
-Les tests vérifient le bloc stable, le clignotant et une grille vide. La
-fonction testGridAfterIterations reçoit la grille de départ, la grille
-attendue et le nombre d'itérations.
+20 tests vérifient les classes principales (Cell, ConwayRule, Grid, Game,
+GridFile, SimulationControl) et la grille calculée après t itérations (bloc,
+clignotant, planeur). Le programme renvoie 0 si tous les tests passent, 1 sinon.
+Chaque test est expliqué dans [test.md](test.md).

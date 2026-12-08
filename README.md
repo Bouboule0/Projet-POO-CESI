@@ -127,63 +127,28 @@ et les mathusalems évoluent moins longtemps que sur une grille infinie.
 
 ## Tests unitaires 🧪
 
-Les tests vérifient que la grille calculée après *t* itérations est bien celle
-attendue. Ils sont intégrés à l'exécutable : pas besoin de bibliothèque de test.
-
-### Lancer les tests
-
 Dans le dossier `JeuDeLaVieSimple/`, après `make` :
 
 ```bash
 ./jeu-de-la-vie --test
 ```
 
-Résultat attendu :
+**20 tests** vérifient les classes principales et la grille calculée après *t*
+itérations :
 
-```
-[OK] Le bloc reste stable
-[OK] Le clignotant tourne apres une generation
-[OK] Le clignotant revient apres deux generations
-[OK] La grille vide reste vide
-```
+| Partie testée | Tests | Exemples |
+| --- | --- | --- |
+| `Cell` | 2 | une cellule naît morte, `setAlive()` |
+| `ConwayRule` | 3 | naissance, survie, mort |
+| `Grid` | 4 | voisines au centre, sur un bord et dans un coin, accès hors grille refusé |
+| `Game` | 3 | compteur d'itérations, détection de la stabilité |
+| Grille à l'itération *t* | 4 | bloc, clignotant, planeur |
+| `GridFile` | 2 | enregistrer puis relire, fichier invalide refusé |
+| `SimulationControl` | 2 | vitesse et bornes de 20 à 2000 ms |
 
-Le programme renvoie le code `0` si tous les tests passent et `1` si au moins un
-échoue (`[ECHEC]`) : il peut donc être utilisé dans un script ou une CI.
-
-### Cas testés
-
-| Test | Grille de départ | Itérations | Grille attendue | Ce qui est vérifié |
-| --- | --- | --- | --- | --- |
-| Bloc | carré 2×2 | 8 | identique | une structure stable ne change pas |
-| Clignotant | ligne horizontale de 3 | 1 | ligne verticale de 3 | naissance et mort des cellules |
-| Clignotant | ligne horizontale de 3 | 2 | identique | oscillateur de période 2 |
-| Grille vide | 3×3 vide | 4 | vide | aucune cellule n'apparaît sans voisines |
-
-### Fonctionnement
-
-Chaque test appelle :
-
-```cpp
-bool testGridAfterIterations(const Grid& initial,
-                             const Grid& expected,
-                             std::size_t iterations);
-```
-
-Elle crée un `Game` avec la grille de départ et la règle de Conway, appelle
-`step()` *iterations* fois, puis compare le résultat à la grille attendue avec
-`Grid::sameState`.
-
-### Ajouter un test
-
-Dans `runGameTests` (`src/GameTests.cpp`), décrire les grilles ligne par ligne
-(`1` = vivante, `0` = morte), puis appeler `check` :
-
-```cpp
-const Grid depart = makeGrid({"000", "111", "000"});
-const Grid attendu = makeGrid({"010", "010", "010"});
-check("Mon nouveau test",
-      testGridAfterIterations(depart, attendu, 1));
-```
+Le programme renvoie `0` si tous les tests passent et `1` sinon.
+Le détail de chaque test est expliqué dans
+[JeuDeLaVieSimple/test.md](JeuDeLaVieSimple/test.md).
 
 ## Architecture du projet 🏗️
 
@@ -201,6 +166,7 @@ Projet-POO-CESI/
 └── JeuDeLaVieSimple/             # Version simplifiée du jeu
     ├── Makefile                  # Build avec clang++ (C++17) + SFML
     ├── README.md                 # Compilation, exécution et tests
+    ├── test.md                   # Explication des 20 tests unitaires
     ├── .gitignore                # binaire, *_out/, *.o
     │
     ├── include/life/             # En-têtes (.hpp)
@@ -213,7 +179,7 @@ Projet-POO-CESI/
     │   ├── ConsoleView.hpp       # Mode console
     │   ├── SfmlView.hpp          # Mode graphique SFML (clavier, titre d'état)
     │   ├── SimulationControl.hpp # Vitesse et pause réglables en temps réel
-    │   ├── GameTests.hpp         # Tests : grille attendue après n itérations
+    │   ├── GameTests.hpp         # Tests unitaires (20 tests)
     │   └── Application.hpp       # Lecture des arguments, choix du mode
     │
     ├── src/                      # Implémentations (.cpp) correspondantes
@@ -234,7 +200,7 @@ Projet-POO-CESI/
 | `GridFile` | Lecture du fichier d'entrée et écriture des sorties | `Grid` |
 | `View` / `ConsoleView` / `SfmlView` | Affichage console ou SFML | `Grid` (lecture seule) |
 | `SimulationControl` | Intervalle entre deux générations et pause, modifiés au clavier | ❌ |
-| `GameTests` | Vérifie la grille obtenue après *n* itérations | `Game`, `ConwayRule` |
+| `GameTests` | Tests unitaires des classes principales et de la grille après *n* itérations | `Cell`, `ConwayRule`, `Grid`, `Game`, `GridFile`, `SimulationControl` |
 | `Application` | Lecture des arguments, choix du mode (dont le mode infini), boucle graphique | tous |
 
 ## Diagramme de classe correspondant

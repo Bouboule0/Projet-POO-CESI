@@ -1,6 +1,22 @@
 # Projet-POO-CESI
 Github du projet POO du CESI (2026/2027)
 
+# Sommaire
+- [Étapes du projet](#etape-du-projet)
+- [Fonctionnement du jeu](#fonctionnement-du-jeu)
+- [Implémentation du jeu en C++](#implémentation-du-jeu-en-c)
+  - [Version pédagogique simplifiée](#version-pédagogique-simplifiée)
+  - [Pré-requis](#pré-requis)
+  - [Compiler](#compiler)
+  - [Exécuter](#exécuter)
+  - [Configurations fournies](#configurations-fournies)
+  - [Tests unitaires](#tests-unitaires-)
+  - [Architecture du projet](#architecture-du-projet-)
+  - [Rôle des différents composants](#rôle-des-différents-composants)
+  - [Diagramme de classe](#diagramme-de-classe-correspondant)
+  - [Diagramme de séquence](#diagramme-de-séquence)
+  - [Diagramme d'activité](#diagramme-dactivité)
+
 # Etape du projet 
 | N° | Etape | Etat |
 | --- | --- | --- |
